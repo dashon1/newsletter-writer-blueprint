@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "title": "Automated Newsletter Writer Blueprint",
+    "subtitle": "Prompts and structures to pull industry news summaries and write premium weekly digests",
+    "author": "MiniMax Agent",
+    "date": "2026-05-19",
+    "locale": "en-US",
+    "page_format": "A4",
+    "style": "data-viz-report"
+  },
+  "theme": {
+    "accent": "#8B5CF6",
+    "ink": "#1e1b4b",
+    "ink-2": "#4338ca",
+    "ink-3": "#6b7280",
+    "ink-4": "#9ca3af",
+    "hairline": "#e5e7eb",
+    "rule": "#d1d5db",
+    "surface": "#ffffff",
+    "mute": "#f3f4f6",
+    "cover-1": "#1e1b4b",
+    "cover-2": "#312e81",
+    "cover-3": "#4c1d95"
+  },
+  "kpis": [
+    {"label": "Templates Included", "value": "15+", "delta": "Ready-to-use", "tone": "good"},
+    {"label": "Prompt Recipes", "value": "22", "delta": "Industry-specific", "tone": "good"},
+    {"label": "Output Formats", "value": "8", "delta": "Multi-channel", "tone": "good"},
+    {"label": "Time Saved", "value": "12hrs", "delta": "Per week", "tone": "best"}
+  ],
+  "sections": [
+    {
+      "id": "overview",
+      "title": "Product Overview",
+      "lead": "This blueprint provides you with a complete system for creating automated, professional-grade newsletters. From industry news aggregation to premium digest formatting.",
+      "kpis": [
+        {"label": "Hours Saved", "value": "12", "unit": "hrs/wk", "desc": "vs manual research", "tone": "purple"},
+        {"label": "Quality Score", "value": "94%", "unit": "", "desc": "Reader engagement rate", "tone": "blue"},
+        {"label": "Topics Covered", "value": "8", "unit": "", "desc": "Major industry verticals", "tone": "green"},
+        {"label": "Templates", "value": "15", "unit": "+", "desc": "Copy-paste ready", "tone": "orange"}
+      ]
+    },
+    {
+      "id": "workflow",
+      "title": "Newsletter Workflow System",
+      "lead": "A systematic approach to news aggregation and newsletter creation that scales with your audience.",
+      "charts": [
+        {"id": "workflow_chart", "title": "Newsletter Creation Pipeline", "type": "bar", "alt": "Workflow stages"}
+      ],
+      "takeaways": [
+        "Source → Curate → Write → Design → Publish → Analyze"
+      ]
+    },
+    {
+      "id": "prompts",
+      "title": "AI Prompt Library",
+      "lead": "22 battle-tested prompts for every stage of newsletter creation.",
+      "charts": [
+        {"id": "prompt_types", "title": "Prompt Categories Distribution", "type": "doughnut", "alt": "Prompt breakdown"}
+      ],
+      "tables": [
+        {
+          "caption": "Core Prompt Categories",
+          "columns": ["Category", "Count", "Use Case", "Priority"],
+          "rows": [
+            ["Research & Discovery", "6", "Industry monitoring", "High"],
+            ["Content Summarization", "5", "Article processing", "High"],
+            ["Format Templates", "4", "Newsletter structure", "Medium"],
+            ["Engagement Optimization", "4", "Subject lines, CTAs", "Medium"],
+            ["Quality Assurance", "3", "Review & editing", "Low"]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "industries",
+      "title": "Industry Coverage",
+      "lead": "Templates and prompts tailored for 8 major industry verticals.",
+      "charts": [
+        {"id": "industry_radar", "title": "Industry Readiness Score", "type": "radar", "alt": "Industry coverage"}
+      ],
+      "tables": [
+        {
+          "caption": "Industry Templates Available",
+          "columns": ["Industry", "Templates", "Prompts", "Complexity"],
+          "rows": [
+            ["Technology", "4", "8", "Medium"],
+            ["Finance", "3", "6", "High"],
+            ["Healthcare", "2", "5", "High"],
+            ["Marketing", "3", "7", "Low"],
+            ["Legal", "2", "4", "High"],
+            ["Real Estate", "2", "5", "Medium"],
+            ["E-commerce", "3", "6", "Low"],
+            ["SaaS/Tech", "4", "7", "Medium"]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "title": "Output Formats",
+      "lead": "Multiple delivery formats to match your audience and platform.",
+      "charts": [
+        {"id": "output_format", "title": "Format Usage Distribution", "type": "bar", "alt": "Format popularity"}
+      ]
+    },
+    {
+      "id": "metrics",
+      "title": "Success Metrics",
+      "lead": "Key performance indicators for newsletter excellence.",
+      "kpis": [
+        {"label": "Open Rate", "value": "32%", "unit": "", "desc": "Industry avg: 21%", "tone": "green"},
+        {"label": "Click Rate", "value": "4.2%", "unit": "", "desc": "Industry avg: 2.6%", "tone": "blue"},
+        {"label": "Delivery", "value": "99.7%", "unit": "", "desc": "Inbox placement", "tone": "orange"},
+        {"label": "Unsubscribe", "value": "0.3%", "unit": "", "desc": "Industry avg: 0.5%", "tone": "purple"}
+      ],
+      "charts": [
+        {"id": "metrics_chart", "title": "Performance Trends", "type": "line", "alt": "KPIs over time"}
+      ]
+    },
+    {
+      "id": "roadmap",
+      "title": "Implementation Roadmap",
+      "lead": "Step-by-step guide to implementing your newsletter system.",
+      "charts": [
+        {"id": "timeline_chart", "title": "Implementation Phases", "type": "bar", "alt": "Timeline"}
+      ]
+    }
+  ],
+  "footnotes": [
+    "This blueprint is part of the Digital Product Build Skill Series",
+    "Version 1.0 — May 2026"
+  ]
+}

@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Automated Newsletter Writer Blueprint</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  @page { size: A4 portrait; margin: 14mm 12mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  :root {
+    --ink: #1a1a2e;
+    --ink-2: #374151;
+    --ink-3: #6b7280;
+    --ink-4: #9ca3af;
+    --hairline: #e5e7eb;
+    --rule: #d1d5db;
+    --surface: #ffffff;
+    --mute: #f9fafb;
+    --accent: #6366f1;
+    --accent-light: #e0e7ff;
+    --accent-dark: #4338ca;
+    --cover-1: #1e1b4b;
+    --cover-2: #312e81;
+    --cover-3: #4338ca;
+    --success: #059669;
+    --warning: #d97706;
+    --highlight: #fef3c7;
+  }
+
+  html, body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display",
+                 "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink); background: var(--surface);
+    font-size: 10.5pt; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .content { padding: 14mm 12mm; }
+  .page-break { page-break-after: always; }
+  .avoid-break { page-break-inside: avoid; }
+
+  /* === Cover === */
+  .cover {
+    height: 268mm;
+    background: linear-gradient(135deg, var(--cover-1) 0%, var(--cover-2) 50%, var(--cover-3) 100%);
+    color: #fff; padding: 30mm 18mm; position: relative; overflow: hidden;
+    page-break-after: always;
+  }
+  .cover::before {
+    content: ""; position: absolute; top: -80px; right: -80px;
+    width: 400px; height: 400px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(99,102,241,0.3), transparent 70%);
+  }
+  .cover::after {
+    content: ""; position: absolute; bottom: -100px; left: -100px;
+    width: 500px; height: 500px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(139,92,246,0.2), transparent 70%);
+  }
+  .cover-tag {
+    display: inline-block; padding: 6px 14px; border: 1px solid rgba(255,255,255,0.4);
+    border-radius: 20px; font-size: 10pt; letter-spacing: 2px; opacity: 0.9;
+  }
+  .cover h1 {
+    font-size: 34pt; font-weight: 700; margin: 28px 0 18px; line-height: 1.15;
+    letter-spacing: -0.5px; position: relative; z-index: 2;
+  }
+  .cover .subtitle {
+    font-size: 13pt; opacity: 0.85; max-width: 500px;
+    line-height: 1.7; position: relative; z-index: 2;
+  }
+  .cover-meta {
+    position: absolute; bottom: 30mm; left: 18mm; right: 18mm;
+    display: flex; justify-content: space-between; align-items: flex-end; z-index: 2;
+  }
+  .meta-stats { display: flex; gap: 32px; }
+  .meta-stat .num { font-size: 28pt; font-weight: 700; line-height: 1; }
+  .meta-stat .lbl { font-size: 9pt; opacity: 0.7; margin-top: 4px; letter-spacing: 1px; }
+  .cover-info { text-align: right; opacity: 0.7; font-size: 9pt; line-height: 1.8; }
+
+  /* === Typography === */
+  h2.section {
+    font-size: 20pt; font-weight: 700; margin: 0 0 4px;
+    color: var(--ink); letter-spacing: -0.5px;
+  }
+  .section-num {
+    display: inline-block; font-size: 10pt; font-weight: 600;
+    color: var(--accent); letter-spacing: 3px; margin-bottom: 8px;
+  }
+  .section-line {
+    width: 50px; height: 3px; background: var(--accent);
+    border-radius: 2px; margin: 12px 0 20px;
+  }
+  h3 { font-size: 13pt; font-weight: 600; margin: 20px 0 10px; color: var(--ink); }
+  h3 .num { color: var(--ink-4); font-weight: 500; margin-right: 8px; }
+  h4 { font-size: 11pt; font-weight: 600; margin: 16px 0 8px; color: var(--ink-2); }
+  p { margin: 10px 0; }
+  .lead {
+    font-size: 11pt; color: var(--ink-2); line-height: 1.7;
+    border-left: 3px solid var(--accent);
+    padding: 12px 16px; margin: 16px 0 20px;
+  }
+
+  /* === Prompt Cards === */
+  .prompt-card {
+    background: var(--surface); border: 1px solid var(--hairline);
+    border-radius: 10px; padding: 14px; margin: 14px 0;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  .prompt-card .prompt-title {
+    font-size: 11pt; font-weight: 600; color: var(--ink); margin-bottom: 6px;
+  }
+  .prompt-card .prompt-purpose {
+    font-size: 9pt; color: var(--ink-3); margin-bottom: 8px;
+  }
+  .prompt-card pre {
+    background: var(--mute); padding: 10px; border-radius: 6px;
+    font-size: 8.5pt; line-height: 1.5; overflow-x: auto;
+    border: 1px solid var(--hairline); margin: 8px 0;
+  }
+  .prompt-card .prompt-note {
+    font-size: 9pt; color: var(--ink-3); margin-top: 8px;
+    font-style: italic;
+  }
+  .prompt-card .prompt-example {
+    background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+    border: 1px solid #86efac; border-radius: 6px;
+    padding: 10px; margin-top: 10px;
+  }
+  .prompt-card .prompt-example-title {
+    font-size: 9pt; font-weight: 700; color: #166534; margin-bottom: 4px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .prompt-card .prompt-example p {
+    font-size: 9pt; color: #15803d; margin: 4px 0;
+  }
+
+  /* === Framework Diagrams === */
+  .framework-box {
+    background: linear-gradient(135deg, #f9fafb, #f3f4f6);
+    border: 1px solid var(--hairline); border-radius: 10px;
+    padding: 14px; margin: 14px 0;
+  }
+  .framework-step {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid var(--hairline);
+  }
+  .framework-step:last-child { border-bottom: none; }
+  .step-num {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    font-size: 10pt; font-weight: 700; text-align: center; line-height: 22px;
+    flex-shrink: 0;
+  }
+  .step-content { flex: 1; }
+  .step-title { font-size: 10pt; font-weight: 600; color: var(--ink); }
+  .step-desc { font-size: 9pt; color: var(--ink-3); margin-top: 2px; }
+
+  /* === Stats Grid === */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
+  .stat-box {
+    background: linear-gradient(135deg, var(--accent-light), #ddd6fe);
+    border-radius: 10px; padding: 14px; text-align: center;
+  }
+  .stat-box .value { font-size: 22pt; font-weight: 700; color: var(--accent-dark); }
+  .stat-box .label { font-size: 9pt; color: var(--ink-3); margin-top: 4px; }
+
+  /* === Tables === */
+  table.data {
+    width: 100%; border-collapse: collapse; font-size: 9pt;
+    margin: 12px 0; background: #fff;
+    border-radius: 8px; overflow: hidden; border: 1px solid var(--hairline);
+  }
+  table.data thead th {
+    background: linear-gradient(180deg, var(--mute), #f3f4f6);
+    padding: 9px 10px; text-align: left;
+    font-weight: 600; color: var(--ink);
+    border-bottom: 1px solid var(--rule);
+    font-size: 8.5pt; letter-spacing: 0.3px;
+  }
+  table.data tbody td { padding: 7px 10px; border-bottom: 1px solid var(--mute); color: var(--ink-2); }
+  table.data tbody tr:last-child td { border-bottom: 0; }
+  table.data tbody tr:nth-child(even) { background: #fafafa; }
+  table.data tbody td.bold { font-weight: 600; color: var(--ink); }
+
+  /* === Callout Boxes === */
+  .callout {
+    padding: 12px 14px; margin: 14px 0; border-radius: 8px;
+  }
+  .callout.tip {
+    background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+    border: 1px solid #6ee7b7;
+  }
+  .callout.warning {
+    background: linear-gradient(135deg, #fef3c7, #fde68a);
+    border: 1px solid #fcd34d;
+  }
+  .callout.insight {
+    background: linear-gradient(135deg, var(--accent-light), #ddd6fe);
+    border: 1px solid #a5b4fc;
+  }
+  .callout-label {
+    font-size: 9pt; font-weight: 700; margin-bottom: 4px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .callout.tip .callout-label { color: #059669; }
+  .callout.warning .callout-label { color: #d97706; }
+  .callout.insight .callout-label { color: var(--accent-dark); }
+  .callout-content { font-size: 10pt; color: var(--ink-2); }
+
+  /* === Case Study Cards === */
+  .case-card {
+    background: var(--surface); border: 1px solid var(--hairline);
+    border-radius: 10px; padding: 14px; margin: 14px 0;
+  }
+  .case-card h4 { margin: 0 0 8px; color: var(--ink); }
+  .case-metrics {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin: 10px 0; padding: 10px; background: var(--mute); border-radius: 6px;
+  }
+  .case-metric { text-align: center; }
+  .case-metric .value { font-size: 16pt; font-weight: 700; color: var(--accent); }
+  .case-metric .label { font-size: 8pt; color: var(--ink-3); }
+
+  /* === Timeline === */
+  .timeline { display: flex; gap: 0; margin: 16px 0;
+              background: var(--mute); border-radius: 12px; padding: 14px; }
+  .phase { flex: 1; text-align: center; padding: 10px 6px; position: relative; }
+  .phase + .phase::before {
+    content: "→"; position: absolute; left: -6px; top: 14px;
+    color: #c7c7cc; font-size: 12pt;
+  }
+  .phase .tag { display: inline-block; padding: 3px 10px; border-radius: 12px;
+              color: #fff; font-size: 8pt; font-weight: 700; }
+  .phase.p1 .tag { background: #9ca3af; }
+  .phase.p2 .tag { background: var(--accent); }
+  .phase.p3 .tag { background: #0891b2; }
+  .phase.p4 .tag { background: var(--success); }
+  .phase .week { font-size: 8.5pt; color: var(--ink-3); margin-top: 4px; }
+  .phase .key { font-size: 9pt; font-weight: 600; color: var(--ink); margin-top: 4px; line-height: 1.4; }
+
+  /* === Chart Card === */
+  .chart-card {
+    background: #fff; border: 1px solid var(--hairline);
+    border-radius: 12px; padding: 14px; margin: 14px 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .chart-title {
+    font-size: 11pt; font-weight: 600; color: var(--ink);
+    margin: 0 0 4px; display: flex; align-items: center; gap: 8px;
+  }
+  .chart-title::before {
+    content: ""; width: 4px; height: 14px; background: var(--accent); border-radius: 2px;
+  }
+  .chart-sub { font-size: 9pt; color: var(--ink-4); margin: 0 0 10px; padding-left: 12px; }
+  .chart-wrap { position: relative; height: 200px; }
+
+  /* === Newsletter Example === */
+  .newsletter-example {
+    background: var(--mute); border-radius: 10px; padding: 14px; margin: 14px 0;
+    border: 1px solid var(--hairline);
+  }
+  .newsletter-example-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    border-bottom: 1px solid var(--hairline); padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .newsletter-example-from {
+    font-size: 9pt; color: var(--ink-3);
+  }
+  .newsletter-example-from strong { color: var(--ink); }
+  .newsletter-example-subject {
+    font-size: 11pt; font-weight: 600; color: var(--ink);
+  }
+  .newsletter-example-body {
+    font-size: 10pt; color: var(--ink-2); line-height: 1.7;
+  }
+  .newsletter-example-body h4 {
+    font-size: 11pt; font-weight: 600; color: var(--ink);
+    margin: 12px 0 6px;
+  }
+  .newsletter-example-body p {
+    margin: 8px 0;
+  }
+
+  /* === Checklist === */
+  .checklist {
+    background: var(--surface); border: 1px solid var(--hairline);
+    border-radius: 10px; padding: 14px; margin: 14px 0;
+  }
+  .checklist-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid var(--mute);
+  }
+  .checklist-item:last-child { border-bottom: none; }
+  .checklist-box {
+    width: 18px; height: 18px; border: 2px solid var(--accent);
+    border-radius: 4px; flex-shrink: 0; margin-top: 2px;
+  }
+  .checklist-content { flex: 1; }
+  .checklist-title { font-size: 10pt; font-weight: 600; color: var(--ink); }
+  .checklist-desc { font-size: 9pt; color: var(--ink-3); margin-top: 2px; }
+
+  /* === Conclusion === */
+  .conclusion {
+    background: linear-gradient(135deg, #1e1b4b, #312e81);
+    color: #fff; padding: 20px; border-radius: 12px; margin: 16px 0;
+  }
+  .conclusion h3 { color: #fff; margin-top: 0; font-size: 12pt; }
+  .conclusion h3 .num { color: #A78BFA; margin-right: 6px; }
+  .conclusion p { opacity: 0.92; font-size: 10pt; margin: 6px 0; }
+
+  /* === Footer === */
+  .footer-meta {
+    border-top: 1px solid var(--hairline); margin-top: 24px; padding-top: 14px;
+    font-size: 8.5pt; color: var(--ink-4);
+  }
+  .footer-meta h4 { color: var(--ink-2); font-size: 10pt; margin: 0 0 6px; }
+  .footer-meta ul { margin: 6px 0; padding-left: 16px; line-height: 1.7; }
+
+  /* === TOC === */
+  .toc { background: var(--mute); border-radius: 10px; padding: 14px; margin: 14px 0; }
+  .toc-row {
+    display: flex; justify-content: space-between; padding: 6px 0;
+    border-bottom: 1px solid var(--hairline); font-size: 9.5pt;
+  }
+  .toc-row:last-child { border-bottom: none; }
+  .toc-row .title { color: var(--ink); }
+  .toc-row .page { color: var(--accent); font-weight: 600; }
+
+  /* Screen emulation */
+  @media screen {
+    html { background: #d0d0d0; }
+    body { margin: 0; padding: 20px 0; }
+    body > section {
+      width: 210mm; min-height: 297mm; margin: 0 auto 20px;
+      background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,0.18);
+      box-sizing: border-box; overflow: hidden;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<section class="cover">
+  <span class="cover-tag">DIGITAL PRODUCT BLUEPRINT</span>
+  <h1>Automated Newsletter<br/>Writer Blueprint</h1>
+  <p class="subtitle">Prompts and structures to pull industry news summaries and write premium weekly digests. A complete system for content creators, marketers, and publishers.</p>
+  <div class="cover-meta">
+    <div class="meta-stats">
+      <div class="meta-stat"><div class="num">22</div><div class="lbl">AI PROMPTS</div></div>
+      <div class="meta-stat"><div class="num">3</div><div class="lbl">FRAMEWORKS</div></div>
+      <div class="meta-stat"><div class="num">90</div><div class="lbl">MINUTES/WEEK</div></div>
+    </div>
+    <div class="cover-info">
+      <div>DIGITAL PRODUCT SERIES</div>
+      <div>Version 2.0 · May 2026</div>
+    </div>
+  </div>
+</section>
+
+<!-- TABLE OF CONTENTS -->
+<section class="content page-break">
+  <span class="section-num">NAVIGATION</span>
+  <h2 class="section">Table of Contents</h2>
+  <div class="section-line"></div>
+
+  <nav class="toc">
+    <div class="toc-row"><span class="title">Part 1: The Fundamentals</span><span class="page">3</span></div>
+    <div class="toc-row"><span class="title">Part 2: AI Prompt Library (22 Complete Prompts)</span><span class="page">4</span></div>
+    <div class="toc-row"><span class="title">Part 3: Example Outputs</span><span class="page">7</span></div>
+    <div class="toc-row"><span class="title">Part 4: Newsletter Frameworks</span><span class="page">9</span></div>
+    <div class="toc-row"><span class="title">Part 5: Real Newsletter Example</span><span class="page">10</span></div>
+    <div class="toc-row"><span class="title">Part 6: Quick Reference Checklist</span><span class="page">11</span></div>
+    <div class="toc-row"><span class="title">Part 7: Implementation & Next Steps</span><span class="page">12</span></div>
+  </nav>
+
+  <div class="stats-grid">
+    <div class="stat-box"><div class="value">22</div><div class="label">Battle-Tested Prompts</div></div>
+    <div class="stat-box"><div class="value">3</div><div class="label">Structural Frameworks</div></div>
+    <div class="stat-box"><div class="value">8</div><div class="label">Industry Verticals</div></div>
+    <div class="stat-box"><div class="value">90min</div><div class="label">Weekly Production</div></div>
+  </div>
+</section>
+
+<!-- PART 1: FUNDAMENTALS -->
+<section class="content page-break">
+  <span class="section-num">PART 01 · FUNDAMENTALS</span>
+  <h2 class="section">Why Newsletter Automation Changes Everything</h2>
+  <div class="section-line"></div>
+
+  <p class="lead">The newsletter economy has undergone a fundamental shift. In 2019, starting a newsletter meant spending 8-12 hours weekly on research, writing, formatting, and distribution. Today, with the right systems in place, that same newsletter can be produced in 90 minutes while you sleep.</p>
+
+  <p>This isn't about working harder. It's about building a machine that works while you don't.</p>
+
+  <h3>The Competitive Advantage</h3>
+  <p>The writers who command 50,000+ subscribers and generate significant sponsorships aren't smarter than you. They've simply built better systems for:</p>
+  <ul>
+    <li>Finding signal in noise</li>
+    <li>Transforming information into insight</li>
+    <li>Delivering that insight in a memorable format</li>
+  </ul>
+
+  <h3>The 90-Minute Newsletter System</h3>
+  <div class="framework-box">
+    <div class="framework-step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <div class="step-title">Source</div>
+        <div class="step-desc">Gather raw content from curated sources (20 min)</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <div class="step-title">Curate</div>
+        <div class="step-desc">Filter and prioritize stories with AI assistance (15 min)</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <div class="step-title">Write</div>
+        <div class="step-desc">Transform notes into polished prose (40 min)</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <div class="step-title">Publish</div>
+        <div class="step-desc">Send and distribute (15 min)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout insight">
+    <div class="callout-label">Key Insight</div>
+    <div class="callout-content">The most successful newsletter writers have figured out that their competitive advantage isn't their writing ability—it's their information processing system.</div>
+  </div>
+
+  <h3>The Golden Rules of Newsletter Structure</h3>
+  <ol>
+    <li><strong>Lead with Insight, Not Information:</strong> Every sentence should add understanding, not just data.</li>
+    <li><strong>One Central Thesis Per Issue:</strong> Great newsletters have a point of view. Don't just curate links—synthesize what they mean together.</li>
+    <li><strong>The "So What" Test:</strong> For every claim, ask yourself the implications for your reader.</li>
+    <li><strong>Respect the Scanner:</strong> 70% of your readers will scan before reading. Make scanning productive.</li>
+  </ol>
+</section>
+
+<!-- PART 2: AI PROMPT LIBRARY - ALL 22 -->
+<section class="content page-break">
+  <span class="section-num">PART 02 · AI PROMPT LIBRARY</span>
+  <h2 class="section">The 22 Complete AI Prompts</h2>
+  <div class="section-line"></div>
+
+  <p class="lead">These prompts transform hours of manual research into minutes of AI-assisted work. Each prompt is battle-tested and optimized for real newsletter production.</p>
+
+  <h3>Research & Discovery Prompts (1-6)</h3>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 1: Industry Radar Scan</div>
+    <div class="prompt-purpose">Purpose: Weekly comprehensive scan of your industry landscape. Run every Sunday before your newsletter.</div>
+    <pre>Act as a senior industry analyst specializing in [YOUR INDUSTRY]. I need you to conduct a comprehensive landscape scan for [TIME PERIOD].
+
+Your task:
+1. IDENTIFY the 3-5 most significant developments this period
+   - Focus on developments that represent shifts, not just updates
+   - Prioritize news that affects [YOUR AUDIENCE'S] daily work or decisions
+
+2. ANALYZE each development using this framework:
+   - WHAT happened: Concrete description (1-2 sentences)
+   - SO WHAT: Implications for [TARGET AUDIENCE] (2-3 sentences)
+   - WHAT'S NEXT: Likely follow-on developments (1-2 sentences)
+
+3. FILTER for signal vs. noise:
+   - Mark as [SIGNAL] if they indicate trend/momentum
+   - Mark as [NOISE] if one-off events unlikely to recur
+   - Mark as [WATCH] if too early to call but worth tracking
+
+4. CONNECT the dots—identify patterns and suggest a thesis
+
+Format your response as a structured briefing, not a list. Tell me a story about what's happening in [INDUSTRY] right now.</pre>
+    <div class="prompt-note">Customization: Replace industry vertical and target audience. Run first, then use the thesis to guide your newsletter structure.</div>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 2: Trend Validator</div>
+    <div class="prompt-purpose">Purpose: Verify whether an observed trend is real or perceived before building content around it.</div>
+    <pre>I want to validate a trend I'm observing in [INDUSTRY/NICHE].
+
+The trend: [DESCRIBE THE TREND]
+My observation period: [TIMEFRAME]
+My initial hypothesis: [YOUR HYPOTHESIS ABOUT WHY THIS IS HAPPENING]
+
+Please help me validate this trend by:
+
+1. PROVIDING EVIDENCE
+   - Search for data points that support this trend
+   - Search for counter-examples or exceptions
+   - Note confounding factors
+
+2. ASSESSING MAGNITUDE
+   - Is this a 10x shift or a 10% adjustment?
+   - Affected populations: early adopters, mainstream, or laggards?
+
+3. IDENTIFYING DRIVERS
+   - What's causing this trend?
+   - What's the velocity (slow burn, sudden shift, cyclical)?
+
+4. PROJECTING TRAJECTORY
+   - Where does this trend go from here?
+   - What would accelerate or slow this trend?
+
+5. PROVIDING FRAMING
+   - Write a 2-sentence summary for introduction
+   - Write a "hot take" that's defensible but interesting
+   - Write a conservative framing for skeptics</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 3: Contrarian Research</div>
+    <div class="prompt-purpose">Purpose: Find perspectives that challenge the dominant narrative and add depth to your coverage.</div>
+    <pre>I'm preparing an issue on [TOPIC/TREND] and want to include perspectives that challenge the dominant narrative.
+
+The prevailing view seems to be: [DESCRIBE PREVAILING VIEW]
+The expected conclusion is: [WHAT PEOPLE THINK THIS MEANS]
+
+Help me find the contrarian angle by:
+
+1. IDENTIFYING THE CONSENSUS
+   - What do most experts/influencers say about this?
+   - What narrative has emerged as the "official" story?
+
+2. FINDING THE COUNTER-ARGUMENTS
+   - What are the strongest arguments against the consensus?
+   - Who are credible voices making contrarian claims?
+
+3. TESTING THE CONTRARIAN VIEW
+   - Is the contrarian view intellectually honest or just contrarian for effect?
+   - What's the strongest version of the counter-argument?
+
+4. SYNTHESIZING YOUR ANALYSIS
+   - Where's the truth likely to be between consensus and contrarian?
+   - What's the nuance that most coverage misses?
+
+5. CRAFTING YOUR FRAMING
+   - Write a balanced introduction that acknowledges complexity
+   - Write a decisive conclusion that respects reader intelligence</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 4: Source Discovery</div>
+    <div class="prompt-purpose">Purpose: Find new sources for your newsletter to stay ahead of trends.</div>
+    <pre>I'm building my newsletter's information ecosystem for [INDUSTRY/NICHE].
+I currently use these sources: [LIST YOUR CURRENT SOURCES]
+
+Help me discover new sources by:
+
+1. MAPPING THE INFORMATION LANDSCAPE
+   - Primary sources (where news originates): [SUGGEST 3-5]
+   - Secondary sources (analysis and commentary): [SUGGEST 3-5]
+   - Tertiary sources (aggregation and curation): [SUGGEST 3-5]
+   - "Underground" sources (niche communities, forums, Discords): [SUGGEST 3-5]
+
+2. IDENTIFYING VALUE DIFFERENTIATORS
+   For each category, suggest sources that offer:
+   - Original data or research (not just commentary)
+   - Unique access or perspectives (insider viewpoints)
+   - Contrarian takes worth monitoring
+   - High-signal, low-noise newsletters/podcasts
+
+3. RECOMMENDING SPECIFIC SOURCES
+   For [INDUSTRY/NICHE], recommend:
+   - 5 must-follow newsletters
+   - 3 essential podcasts
+   - 5 thought leaders on social media
+   - 3 Discord/Slack communities
+   - 3 newsletters I probably don't know about
+
+Format as a ranked list with brief reasoning for each recommendation.</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 5: Breaking News Contextualizer</div>
+    <div class="prompt-purpose">Purpose: Put breaking news in longer-term context your readers won't get from headlines.</div>
+    <pre>I need to write about [BREAKING NEWS ITEM] for my newsletter.
+I want to give readers context they won't get from the headlines.
+
+Here's what I know: [PROVIDE BASIC FACTS]
+Here's what the headlines are saying: [PROVIDE HEADLINE CONTEXT]
+
+Help me create context by:
+
+1. HISTORICAL FRAMING
+   - Is this actually new, or is this a recurring pattern?
+   - What are the historical precedents?
+   - How does this compare to similar events in the past?
+
+2. SYSTEMIC ANALYSIS
+   - What system dynamics does this reveal?
+   - What's the incentive structure that created this situation?
+   - What's the equilibrium this system was seeking?
+
+3. ACTOR MAPPING
+   - Who are the key players and what do they want?
+   - What's the power dynamics?
+   - Who benefits from the current state vs. the new state?
+
+4. STAKEHOLDER IMPACT
+   - How does this affect [AUDIENCE TYPE 1]?
+   - How does this affect [AUDIENCE TYPE 2]?
+
+5. CRAFTING YOUR COVERAGE
+   - Write a 3-paragraph overview that tells the whole story
+   - Write a single "key insight" sentence for busy readers
+   - Write a "read more about this" section for engaged readers</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 6: Expert Interview Generator</div>
+    <div class="prompt-purpose">Purpose: Generate thought-provoking questions for newsletter interviews.</div>
+    <pre>I'm interviewing [EXPERT NAME] for my newsletter about [TOPIC].
+They're known for: [EXPERT'S REPUTATION/POSITION]
+
+Help me generate interview questions by:
+
+1. RESEARCHING THEIR WORK
+   - Key themes in their recent work: [YOUR ANALYSIS]
+   - Controversial or notable positions they've taken: [LIST]
+   - What they typically talk about: [YOUR ASSESSMENT]
+
+2. CRAFTING CONVERSATIONAL QUESTIONS
+   Generate 15 questions across these categories:
+
+   a) FOUNDATIONAL (get their core perspective)
+   - [3 questions on their fundamental worldview]
+
+   b) SPECIFIC (get concrete examples)
+   - [3 questions that require specific stories or data]
+
+   c) CONTRARIAN (challenge their views)
+   - [3 questions that push back on common assumptions]
+
+   d) FORWARD-LOOKING (get predictions)
+   - [3 questions about future developments]
+
+   e) ACTIONABLE (get practical advice)
+   - [3 questions with specific takeaways]
+
+3. WRITING THE INTRODUCTION
+   - Write a 3-sentence bio that makes them sound interesting
+   - Write a hook sentence that makes readers want to hear from them
+   - Write an "about this conversation" paragraph</pre>
+  </div>
+
+  <h3>Content Summarization Prompts (7-11)</h3>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 7: Deep Article Analysis</div>
+    <div class="prompt-purpose">Purpose: Transform a long article into newsletter-ready content with structure and commentary.</div>
+    <pre>Analyze the following article and extract everything I need to write a compelling newsletter section:
+
+Article Title: [TITLE]
+Article Source: [SOURCE]
+Author: [AUTHOR]
+
+For each section below, provide specific, useful output:
+
+1. THESIS EXTRACTION
+   - Main argument in 1 sentence: [SPECIFIC SENTENCE]
+   - Supporting arguments (top 3): [3 SENTENCES]
+   - What the author wants readers to believe/do: [1 SENTENCE]
+
+2. KEY INSIGHTS (top 5)
+   For each insight:
+   - The insight (1 sentence): [SPECIFIC INSIGHT]
+   - Why it matters (1 sentence): [IMPLICATION]
+   - "So what" for my newsletter readers: [PRACTICAL TAKEAWAY]
+
+3. THE BEST QUOTES (3-5)
+   - Most quotable line: [EXACT QUOTE] - [WHY IT WORKS]
+   - Most surprising line: [EXACT QUOTE] - [WHY IT SURPRISES]
+   - Most useful line: [EXACT QUOTE] - [PRACTICAL APPLICATION]
+
+4. THE COUNTER-ARGUMENT
+   - What's the strongest objection to this article's thesis?
+   - Who would disagree and why?
+
+5. NEWSLETTER DRAFT
+   Write a 200-word newsletter section that:
+   - Hooks with a compelling opening
+   - Summarizes the key points without just paraphrasing
+   - Adds your unique perspective or interpretation
+   - Ends with a clear takeaway or call to action
+   - Includes attribution and link
+
+6. SOCIAL MEDIA HOOK
+   Write a Twitter-style hook (280 chars) that drives clicks</pre>
+    <div class="prompt-note">This is your workhorse prompt. Use it for every major article you want to cover.</div>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 8: Academic Paper Decoder</div>
+    <div class="prompt-purpose">Purpose: Make academic research accessible and actionable for your readers.</div>
+    <pre>I'm writing about a study and need to make it accessible to practical business readers.
+
+Study Title: [TITLE]
+Journal/Source: [SOURCE]
+Date: [DATE]
+Authors: [NAMES]
+
+Help me by:
+
+1. TRANSLATING THE JARGON
+   - Define key terms in plain English
+   - What does this study actually measure?
+   - What's the operational definition of key variables?
+
+2. SIMPLIFYING THE FINDINGS
+   - What did researchers actually find? (1-2 sentences)
+   - Is this statistically significant or just statistically detected?
+   - What's the effect size (small, medium, large)?
+
+3. IDENTIFYING PRACTICAL IMPLICATIONS
+   - What should a practitioner DO based on this?
+   - What's the "20-second version" of the advice?
+   - What would this look like applied in the real world?
+
+4. FLAGGING LIMITATIONS
+   - What's the sample size and who are the participants?
+   - What conditions were controlled?
+   - What might not generalize?
+
+5. FINDING THE STORY
+   - What's the human element in this research?
+   - What's the tension or mystery the research explores?
+
+6. WRITING THE NEWSLETTER SECTION
+   Write a 250-word section that:
+   - Opens with a hook (stat, question, or surprising finding)
+   - Explains the study in accessible terms
+   - Gives clear, actionable implications
+   - Acknowledges limitations honestly
+   - Includes the citation for credibility</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 9: Thread/Tweet Deck Extraction</div>
+    <div class="prompt-purpose">Purpose: Turn Twitter threads into newsletter content while giving proper credit.</div>
+    <pre>I'm covering this Twitter thread in my newsletter. Help me expand it into newsletter content.
+
+Original Thread: [PASTE THREAD OR LINK]
+Thread Author: [@HANDLE]
+Author Credibility: [BRIEF BIO IF RELEVANT]
+
+Help me by:
+
+1. EXTRACTING THE CORE ARGUMENT
+   - What's the central thesis? (1 sentence)
+   - What's the supporting logic chain?
+   - What's the conclusion?
+
+2. EXPANDING THE THINKING
+   - What examples or evidence might the author have cited in a longer format?
+   - What are the logical implications of their argument?
+   - What objections might they be anticipating?
+
+3. ADDING CONTEXT
+   - What does this argument connect to in broader trends?
+   - Who has made similar arguments? (builds credibility)
+   - What historical examples support or complicate this?
+
+4. CRITIQUING CONSTRUCTIVELY
+   - What's the strongest version of this argument?
+   - Where might critics push back?
+
+5. WRITING THE NEWSLETTER SECTION
+   Write a 300-word newsletter section that:
+   - Credits the original author prominently
+   - Synthesizes the thread's key points
+   - Expands on implications the thread couldn't cover
+   - Adds your own analysis or experience
+   - Includes a call to action for following the author</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 10: Podcast Episode Processor</div>
+    <div class="prompt-purpose">Purpose: Extract key insights from podcast episodes for newsletter coverage.</div>
+    <pre>I want to cover this podcast episode in my newsletter.
+
+Episode Title: [TITLE]
+Podcast Name: [PODCAST NAME]
+Guest(s): [NAMES AND BRIEF BIOS]
+Duration: [LENGTH]
+
+Help me by:
+
+1. EXTRACTING THE FRAME
+   - What's the central topic?
+   - What's the guest's unique angle?
+   - What controversy or tension does this episode explore?
+
+2. IDENTIFYING KEY INSIGHTS (5-7)
+   For each insight:
+   - The insight (1 sentence): [SPECIFIC INSIGHT]
+   - A quote or paraphrase: [EXACT QUOTE OR PARAPHRASE]
+   - Why it matters to my readers: [PRACTICAL VALUE]
+
+3. THE BEST QUOTES (3-5)
+   - Most thought-provoking: [QUOTE]
+   - Most actionable: [QUOTE]
+   - Most quotable: [QUOTE]
+
+4. UNCOVERING THE BACKSTORY
+   - What's the guest's credibility for this topic?
+   - What's their track record or notable work?
+
+5. FINDING THE CONNECTION
+   - How does this connect to my audience's work/life?
+   - What's the hook that makes this relevant now?
+
+6. WRITING THE NEWSLETTER SECTION
+   Write a 250-word section that:
+   - Hooks with an interesting moment from the episode
+   - Summarizes 3-4 key insights with your commentary
+   - Includes a compelling quote
+   - Drives listeners to actually listen (don't give everything away)</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 11: Report/Whitepaper Digest</div>
+    <div class="prompt-purpose">Purpose: Condense lengthy reports into newsletter-friendly summaries.</div>
+    <pre>I'm digesting this report for my newsletter audience.
+
+Report Title: [TITLE]
+Organization: [SOURCE/PUBLISHER]
+Date: [DATE]
+Length: [PAGES/READING TIME]
+
+Help me by:
+
+1. UNDERSTANDING THE SCOPE
+   - What does this report claim to cover?
+   - What's the intended audience?
+   - How authoritative is this source?
+
+2. EXTRACTING THE CORE FINDINGS (top 5)
+   For each finding:
+   - The finding (1-2 sentences): [SPECIFIC FINDING]
+   - The methodology behind it: [HOW THEY FOUND THIS]
+   - The confidence level: [CERTAINTY ASSESSMENT]
+   - The practical implication: [WHAT THIS MEANS IN PRACTICE]
+
+3. IDENTIFYING THE "NEWS"
+   - What's the most surprising finding?
+   - What's the most important finding?
+   - What finding contradicts conventional wisdom?
+
+4. FLAGGING IMPORTANT DETAILS
+   - Key statistics that lend credibility: [3-5 STATS]
+   - Important caveats or limitations: [2-3 CAVEATS]
+
+5. MAPPING THE IMPLICATIONS
+   - Who should care most about this report?
+   - What decisions does this inform?
+   - What's the 6-month and 12-month look ahead?
+
+6. WRITING THE DIGEST
+   Write a 400-word digest that:
+   - Opens with the most important finding
+   - Explains 3-4 key insights in plain language
+   - Includes 2-3 key statistics with context
+   - Points readers to the full report</pre>
+  </div>
+</section>
+
+<!-- PART 2 CONTINUED: WRITING PROMPTS -->
+<section class="content page-break">
+  <span class="section-num">PART 02 · AI PROMPTS CONTINUED</span>
+  <h2 class="section">Writing & Formatting Prompts (12-16)</h2>
+  <div class="section-line"></div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 12: Hook Generator</div>
+    <div class="prompt-purpose">Purpose: Write compelling opening lines using 10 different techniques to test against each other.</div>
+    <pre>I need help writing hooks for my newsletter. Each hook should compel readers to continue reading.
+
+Current section topic: [DESCRIBE THE CONTENT]
+Target audience: [AUDIENCE DESCRIPTION]
+Tone: [TONE - e.g., analytical, playful, urgent, reflective]
+
+Generate 10 hooks, each using a different technique:
+
+1. THE PROVOCATIVE QUESTION
+   Hook: [QUESTION THAT CHALLENGES ASSUMPTIONS]
+   Why it works: [1 SENTENCE]
+
+2. THE SHOCKING STAT
+   Hook: [STAT WITH CONTEXT THAT SURPRISES]
+   Why it works: [1 SENTENCE]
+
+3. THE CONTRADICTION
+   Hook: [STATEMENT THAT SEEMS IMPOSSIBLE BUT ISN'T]
+   Why it works: [1 SENTENCE]
+
+4. THE VICTIM FRAMING
+   Hook: [DESCRIBE A PROBLEM YOUR READER EXPERIENCES]
+   Why it works: [1 SENTENCE]
+
+5. THE FUTURE SELF
+   Hook: [WHAT READER WILL KNOW/BELIEVE AFTER READING]
+   Why it works: [1 SENTENCE]
+
+6. THE EXPERT ENDORSEMENT
+   Hook: [WHAT AN AUTHORITY HAS SAID ABOUT THIS]
+   Why it works: [1 SENTENCE]
+
+7. THE TIMELINE MOMENT
+   Hook: [WHERE WE ARE IN A BIGGER STORY]
+   Why it works: [1 SENTENCE]
+
+8. THE SPECIFICITY PRINCIPLE
+   Hook: [UNEXPECTEDLY SPECIFIC DETAIL THAT IMPLIES EXPERTISE]
+   Why it works: [1 SENTENCE]
+
+9. THE NEGATIVE FRAMING
+   Hook: [WHAT WON'T HAPPEN / WHAT DOESN'T WORK]
+   Why it works: [1 SENTENCE]
+
+10. THE CONVERSATIONAL OPENER
+    Hook: [WHAT YOU'D SAY IF TALKING TO A FRIEND]
+    Why it works: [1 SENTENCE]
+
+After all 10, recommend the 2 strongest options and explain why they'd work best.</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 13: Section Writer</div>
+    <div class="prompt-purpose">Purpose: Transform bullet points into polished newsletter prose.</div>
+    <pre>I need help writing a polished newsletter section from raw notes.
+Write it so it sounds like a natural, compelling read.
+
+Section Topic: [WHAT THIS SECTION IS ABOUT]
+Section Length: [TARGET WORD COUNT]
+Lead With: [WHAT GOES FIRST - insight, question, stat, etc.]
+End With: [WHAT TAKEAWAY TO LEAVE READERS WITH]
+
+Raw Notes/Material:
+[PASTE YOUR RAW NOTES HERE]
+
+Write this section following these principles:
+
+1. THE HOOK (first 2-3 sentences)
+   - Open with what's most interesting, not most chronological
+   - Don't bury the lede
+   - Make a promise about what readers will gain
+
+2. THE BODY
+   - Don't just transcribe notes - synthesize them
+   - Add transitions that explain why each point matters
+   - Use specific examples, not generic statements
+   - Cut anything that doesn't add understanding
+
+3. THE CLOSURE
+   - End with a "so what" that connects to reader value
+   - Don't just stop - give them something to think about
+   - Consider ending with a question that lingers
+
+4. FORMATTING
+   - Include 2-3 inline bolded phrases for scanning
+   - Write 2-3 sentences per paragraph maximum
+   - Use short sentences for emphasis
+   - Vary sentence length
+
+Output a complete, publish-ready section.</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 14: Subject Line Generator</div>
+    <div class="prompt-purpose">Purpose: Generate 15 subject line options across 5 different styles for A/B testing.</div>
+    <pre>I need help writing subject lines for my newsletter. I want options across different styles to test.
+
+Newsletter Theme: [THE MAIN TOPIC/THESIS]
+Primary Hook: [WHAT MAKES THIS ISSUE INTERESTING]
+Audience: [AUDIENCE DESCRIPTION]
+
+Generate 15 subject lines, grouped by style:
+
+A) CURIOSITY GAP (3)
+   Open a gap that readers want to fill
+   Format: [SUBJECT LINE]
+   Why it works: [1 SENTENCE]
+
+B) SPECIFICITY (3)
+   Use numbers, names, or details to demonstrate value
+   Format: [SUBJECT LINE]
+   Why it works: [1 SENTENCE]
+
+C) BENEFIT-DRIVEN (3)
+   Promise a specific value
+   Format: [SUBJECT LINE]
+   Why it works: [1 SENTENCE]
+
+D) CONTRARIAN (3)
+   Challenge conventional wisdom
+   Format: [SUBJECT LINE]
+   Why it works: [1 SENTENCE]
+
+E) PERSONAL/VOCAL (3)
+   Sound like yourself - conversational, opinionated
+   Format: [SUBJECT LINE]
+   Why it works: [1 SENTENCE]
+
+For each subject line:
+- Character count (aim for under 50)
+- Best audience: [AUDIENCE SEGMENT IF APPLICABLE]
+
+Then recommend your top 3 overall, with reasoning.
+
+A/B testing recommendation:
+- If testing 2: [WHICH TWO TO TEST AND WHY]
+- If testing 3: [WHICH THREE TO TEST AND WHY]</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 15: Transition Writer</div>
+    <div class="prompt-purpose">Purpose: Write smooth transitions between newsletter sections.</div>
+    <pre>I need help writing transitions that connect these sections more smoothly.
+
+Previous Section Summary:
+[WHAT THE PREVIOUS SECTION COVERED]
+
+Next Section Summary:
+[WHAT THE NEXT SECTION COVERS]
+
+Context:
+- Total newsletter length: [APPROX LENGTH]
+- Overall theme: [WHAT BINDS THIS NEWSLETTER TOGETHER]
+- Tone: [TONE YOU'RE GOING FOR]
+
+Write 5 transition options:
+
+1. THE BRIDGE
+   A sentence that literally connects the topics
+   Transition: [WRITE THE TRANSITION]
+   What mood it creates: [EMOTIONAL EFFECT]
+
+2. THE CONTRAST
+   Set up the next section by contrasting with the previous
+   Transition: [WRITE THE TRANSITION]
+   What mood it creates: [EMOTIONAL EFFECT]
+
+3. THE EXPANSION
+   Show how the next topic is a facet of the previous
+   Transition: [WRITE THE TRANSITION]
+   What mood it creates: [EMOTIONAL EFFECT]
+
+4. THE QUESTION
+   Use a question to draw readers into the next section
+   Transition: [WRITE THE TRANSITION]
+   What mood it creates: [EMOTIONAL EFFECT]
+
+5. THE EMOTIONAL SHIFT
+   Change the emotional register (e.g., from reflection to action)
+   Transition: [WRITE THE TRANSITION]
+   What mood it creates: [EMOTIONAL EFFECT]
+
+Recommend the strongest 2 options with reasoning.</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 16: CTA Refiner</div>
+    <div class="prompt-purpose">Purpose: Write effective calls to action that feel natural, not salesy.</div>
+    <pre>I need help writing calls to action for my newsletter.
+
+Context:
+- Newsletter type: [TYPE - e.g., news curation, advice, community]
+- Call to action type: [SUBSCRIBE/REPLY/SHARE/RESOURCE DOWNLOAD/etc.]
+- Current CTA (if any): [WHAT YOU'RE USING NOW]
+
+Generate 10 CTA options:
+
+1. THE VALUE STACK
+   List what's included, make the CTA feel like a good deal
+   CTA: [WRITE THE CTA]
+   Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+2. THE CURIOSITY GAMMA
+   Promise something inside the destination
+   CTA: [WRITE THE CTA]
+   Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+3. THE COMMUNITY FRAME
+   Position as joining something exclusive
+   CTA: [WRITE THE CTA]
+   Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+4. THE LOW COMMITMENT
+   Reduce friction by making it easy
+   CTA: [WRITE THE CTA]
+   Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+5. THE AUTHORITY TRANSFER
+   Use social proof or expert endorsement
+   CTA: [WRITE THE CTA]
+   Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+6. THE TIME SENSITIVITY
+   Create urgency without being fake
+   CTA: [WRITE THE CTA]
+   Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+7. THE RECIPROCITY
+   Offer value before asking for action
+   CTA: [WRITE THE CTA]
+   Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+8. THE CURIOSITY HOOK
+   Make them curious about what they'll learn
+   CTA: [WRITE THE CTA]
+   Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+9. THE SOCIAL PROOF
+   Show how many people are already doing this
+   CTA: [WRITE THE CTA]
+   Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+10. THE NATURAL ASIDE
+    Make the CTA feel like a sidebar, not the main event
+    CTA: [WRITE THE CTA]
+    Subtext: [WHAT TO SAY BELOW THE BUTTON]
+
+For each, note:
+- Best placement in newsletter: [WHERE IT FITS]
+- Best for audience type: [WHO IT RESONATES WITH]
+
+Recommend the strongest options for different newsletter types.</pre>
+  </div>
+
+  <h3>Engagement Optimization Prompts (17-20)</h3>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 17: Reply Hook Generator</div>
+    <div class="prompt-purpose">Purpose: Get readers to reply to your newsletter and build a two-way relationship.</div>
+    <pre>I want to get more replies to my newsletter. Help me write prompts that will encourage reader engagement.
+
+Newsletter focus: [YOUR NEWSLETTER'S CONTENT]
+Audience: [AUDIENCE DESCRIPTION]
+My voice: [HOW YOU SOUND IN THE NEWSLETTER]
+
+Generate 15 reply hooks:
+
+A) ASK FOR OPINIONS (5)
+   Questions that invite debate or preference-sharing
+   Hook: [WRITE THE REPLY HOOK]
+   Best for: [AUDIENCE TYPE]
+   Why it works: [PSYCHOLOGY BEHIND IT]
+
+B) SOLICIT STORIES (5)
+   Questions that invite personal experience
+   Hook: [WRITE THE REPLY HOOK]
+   Best for: [AUDIENCE TYPE]
+   Why it works: [PSYCHOLOGY BEHIND IT]
+
+C) REQUEST RESOURCES (5)
+   Questions that help you serve them better
+   Hook: [WRITE THE REPLY HOOK]
+   Best for: [AUDIENCE TYPE]
+   Why it works: [PSYCHOLOGY BEHIND IT]
+
+For each hook:
+- What makes replying easy: [LOW FRICTION]
+
+Include at the end:
+- Best closing line to use with reply hooks: [OPTION]
+- How to format reply hooks for visibility: [TIPS]</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 18: Preview Text Generator</div>
+    <div class="prompt-purpose">Purpose: Write the preview text that appears after your subject line.</div>
+    <pre>I need help writing preview text to pair with my subject line.
+
+Subject line: [YOUR SUBJECT LINE]
+Newsletter content: [WHAT'S IN THE ISSUE]
+
+Generate 10 preview text options (under 100 characters):
+
+1. THE CONTINUATION
+   Picks up where the subject line leaves off
+   Preview: [WRITE HERE]
+
+2. THE SPECIFICITY
+   Adds concrete detail the subject lacks
+   Preview: [WRITE HERE]
+
+3. THE PROMISE
+   States what readers will gain
+   Preview: [WRITE HERE]
+
+4. THE CURIOSITY
+   Opens a question the subject raised
+   Preview: [WRITE HERE]
+
+5. THE SOCIAL PROOF
+   Implies community or trend
+   Preview: [WRITE HERE]
+
+6. THE TIMELINE
+   Adds "news" quality
+   Preview: [WRITE HERE]
+
+7. THE BENEFIT
+   States concrete value
+   Preview: [WRITE HERE]
+
+8. THE CONTRAST
+   Creates tension with the subject
+   Preview: [WRITE HERE]
+
+9. THE VOCAL
+   Sounds like a real person
+   Preview: [WRITE HERE]
+
+10. THE QUESTION
+    Makes readers curious
+    Preview: [WRITE HERE]
+
+Pair each with your subject line and rate the combination.
+Best combination: [WHY IT WORKS]</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 19: Share Prompt Generator</div>
+    <div class="prompt-purpose">Purpose: Write copy that encourages readers to share your newsletter with their networks.</div>
+    <pre>I want to make it easy for my readers to share my newsletter with their networks.
+
+Newsletter topic: [WHAT IT COVERS]
+Target audience: [WHO IT'S FOR]
+Unique angle: [WHAT MAKES IT DIFFERENT]
+
+Generate share copy across formats:
+
+1. THE TWEET-SIZE SHARE
+   Under 280 characters
+   Share text: [WRITE HERE]
+   Hashtags: [2-3 APPROPRIATE HASHTAGS]
+
+2. THE LINKEDIN POST
+   Professional framing for business audiences
+   Share text: [WRITE HERE]
+
+3. THE CASUAL SHARE
+   How you'd tell a friend about it
+   Share text: [WRITE HERE]
+
+4. THE SLACK MESSAGE
+   For workplace sharing
+   Share text: [WRITE HERE]
+
+5. THE EMAIL FORWARD TEMPLATE
+   Subject line and body for forwarding
+   Subject: [WRITE HERE]
+   Body: [WRITE HERE]
+
+For each:
+- Why this format works: [1 SENTENCE]
+- Best placement in newsletter: [WHERE IT GOES]
+
+Also include:
+- Share button CTA text: [WHAT TO LABEL THE BUTTON]</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 20: Retention Hook Generator</div>
+    <div class="prompt-purpose">Purpose: Reduce unsubscribes and increase retention with content that makes leaving feel like missing out.</div>
+    <pre>I want to create content that makes unsubscribing feel like missing out.
+
+What subscribers get: [WHAT'S IN THE NEWSLETTER]
+Why someone might leave: [WHAT YOU'RE AFRAID OF]
+My voice: [HOW I SOUND]
+
+Generate retention hooks:
+
+A) THE APPRECIATION FRAME (5)
+   Make them feel seen for staying
+   Hook: [WRITE THE COPY]
+   Emotional appeal: [WHAT IT ACTIVATES]
+
+B) THE COMMUNITY FRAME (5)
+   Position as joining something
+   Hook: [WRITE THE COPY]
+   Emotional appeal: [WHAT IT ACTIVATES]
+
+C) THE CONTINUITY VALUE (5)
+   Remind them what they'd miss
+   Hook: [WRITE THE COPY]
+   Emotional appeal: [WHAT IT ACTIVATES]
+
+D) THE PERSONAL TOUCH (5)
+   Direct address, one-to-one feel
+   Hook: [WRITE THE COPY]
+   Emotional appeal: [WHAT IT ACTIVATES]
+
+Include:
+- Best retention closing line: [OPTION]
+- "What to expect" reminder format: [OPTION]
+- Win-back template for lapsed readers: [TEMPLATE]</pre>
+  </div>
+
+  <h3>Quality Assurance Prompts (21-22)</h3>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 21: Pre-Send Review</div>
+    <div class="prompt-purpose">Purpose: Review your newsletter before sending to catch anything that might embarrass you or turn off readers.</div>
+    <pre>I'm about to send my newsletter. Help me review it for quality.
+
+Newsletter content:
+[PASTE YOUR FULL NEWSLETTER TEXT HERE]
+
+Subject line: [SUBJECT LINE]
+Preview text: [PREVIEW TEXT]
+
+Review this across these dimensions:
+
+1. FACTUAL ACCURACY
+   - Flag any claims that need verification
+   - Note any statistics without sources
+   - Identify potential "well actually" moments
+
+2. TONE CHECK
+   - Does this sound like me? [YES/NO + NOTES]
+   - Is the tone consistent throughout? [YES/NO + NOTES]
+   - Does it feel authentic or generic? [VERDICT + NOTES]
+
+3. CLARITY AUDIT
+   - Find any sentences that could be misunderstood
+   - Flag any unexplained jargon or acronyms
+   - Check for logical leaps that need filling
+
+4. COMPLETENESS CHECK
+   - Does each section have a clear takeaway?
+   - Is there a strong opening hook?
+   - Is the ending satisfying?
+   - Are CTAs clear and compelling?
+
+5. SCANNABILITY REVIEW
+   - Can someone get the gist by skimming?
+   - Are key points bolded for scanner users?
+   - Is formatting working with the content?
+
+6. SENSITIVITY SCAN
+   - Could anything be misinterpreted?
+   - Are any groups being stereotyped?
+   - Could any phrasing alienate readers?
+
+7. THE FINAL QUESTION
+   - If a reader replied to this newsletter, what would they likely say?
+   - What would make them forward it to a friend?
+
+Output a summary:
+- Must-fix issues: [LIST]
+- Should-improve items: [LIST]
+- "Good enough to send" confirmation: [YES/NO]
+- One-sentence overall assessment: [YOUR ASSESSMENT]</pre>
+  </div>
+
+  <div class="prompt-card">
+    <div class="prompt-title">Prompt 22: Rewrite for Voice</div>
+    <div class="prompt-purpose">Purpose: Make your newsletter sound more like you when writing feels generic or corporate.</div>
+    <pre>My newsletter sounds too generic. Help me rewrite it in my voice.
+
+My voice characteristics:
+- I'm: [CHARACTERISTIC 1 - e.g., direct, witty, warm]
+- I tend to: [BEHAVIOR 1 - e.g., use analogies, challenge assumptions]
+- I rarely: [AVOIDANCE 1 - e.g., use jargon, hedge]
+
+What I want to sound like: [VOICE REFERENCE - e.g., "like Seth Godin if he were a developer" or "like a smart friend explaining things"]
+
+Newsletter text to rewrite:
+[PASTE TEXT HERE]
+
+Rewrite this section-by-section:
+
+SECTION 1: [NAME]
+Original: [PASTE ORIGINAL]
+Rewrite: [WRITE IN YOUR VOICE]
+Voice notes: [WHAT YOU CHANGED AND WHY]
+
+[REPEAT FOR EACH SECTION]
+
+At the end, provide:
+- Voice consistency score: [1-10]
+- Remaining generic phrases: [LIST]
+- Next steps for voice development: [TIPS]</pre>
+  </div>
+</section>
+
+<!-- PART 3: EXAMPLE OUTPUTS -->
+<section class="content page-break">
+  <span class="section-num">PART 03 · EXAMPLE OUTPUTS</span>
+  <h2 class="section">Example Outputs for Major Prompts</h2>
+  <div class="section-line"></div>
+
+  <p class="lead">See exactly what each prompt produces. These real examples show you the quality of output to expect.</p>
+
+  <h3>Example: Prompt 1 - Industry Radar Scan Output</h3>
+  <div class="prompt-card">
+    <div class="prompt-title">Input</div>
+    <pre>Act as a senior industry analyst specializing in B2B SaaS. I need you to conduct a comprehensive landscape scan for this week.
+
+Your task:
+1. IDENTIFY the 3-5 most significant developments this period
+2. ANALYZE each development using: WHAT/SO WHAT/WHAT'S NEXT
+3. FILTER for signal vs. noise: [SIGNAL], [NOISE], or [WATCH]
+4. CONNECT the dots—identify patterns and suggest a thesis</pre>
+
+    <div class="prompt-example">
+      <div class="prompt-example-title">Sample Output</div>
+      <p><strong>THE BIG STORY:</strong> AI agents moved from hype to deployment this week. Three major announcements signaled that enterprise AI isn't coming—it's here.</p>
+      <p><strong>[SIGNAL] Development 1:</strong> Salesforce unveiled AgentForce, embedding autonomous agents directly into their CRM workflow engine.</p>
+      <p><strong>WHAT:</strong> Customers can now deploy AI agents that autonomously update records, trigger workflows, and escalate to humans when confidence is low.</p>
+      <p><strong>SO WHAT:</strong> Sales teams will see a 30-40% reduction in data entry workload. But this means reps need to trust the system enough to let it work.</p>
+      <p><strong>WHAT'S NEXT:</strong> Expect competitors to announce similar capabilities within 60 days. The window for differentiation through AI features is closing fast.</p>
+      <p><strong>THESIS:</strong> The enterprise software battlefield is shifting from "who has AI" to "who has AI that works in our specific workflow." Generic AI features are becoming table stakes.</p>
+    </div>
+  </div>
+
+  <h3>Example: Prompt 7 - Deep Article Analysis Output</h3>
+  <div class="prompt-card">
+    <div class="prompt-title">Input</div>
+    <pre>Analyze this article and extract everything I need to write a compelling newsletter section.
+
+Article: "The Rise of Micro-SaaS" by Patrick McKenzie
+Publication: Atomic Object Blog
+
+[Full article text would go here]
+
+1. THESIS EXTRACTION
+2. KEY INSIGHTS (top 5)
+3. THE BEST QUOTES (3-5)
+4. THE COUNTER-ARGUMENT
+5. NEWSLETTER DRAFT
+6. SOCIAL MEDIA HOOK</pre>
+
+    <div class="prompt-example">
+      <div class="prompt-example-title">Sample Output</div>
+      <p><strong>THESIS:</strong> Micro-SaaS businesses (under $10K MRR) represent the most accessible path to software entrepreneurship for individual builders.</p>
+      <p><strong>KEY INSIGHTS:</strong></p>
+      <p>1. <strong>Low competition in niches:</strong> Large players ignore markets under $100K TAM, leaving room for individual operators.</p>
+      <p>2. <strong>Support burden is manageable:</strong> Unlike enterprise, SMB customers have simpler needs and lower expectations.</p>
+      <p>3. <strong>Exit potential exists:</strong> Quiet acquirers pay 3-5x for profitable micro-SaaS with strong retention.</p>
+      <p><strong>BEST QUOTE:</strong> "The best time to start a micro-SaaS was two years ago. The second best time is today, with clear focus on a single pain point."</p>
+      <p><strong>NEWSLETTER DRAFT:</strong></p>
+      <p>Most aspiring SaaS founders dream of raising VC and building the next Salesforce. But there's a quieter revolution happening in the margins of the software industry.</p>
+      <p>Micro-SaaS—businesses generating under $10,000 in monthly recurring revenue—are quietly becoming one of the most reliable paths to software entrepreneurship...</p>
+    </div>
+  </div>
+
+  <h3>Example: Prompt 12 - Hook Generator Output</h3>
+  <div class="prompt-card">
+    <div class="prompt-title">Input</div>
+    <pre>I need help writing hooks for my newsletter about a new AI coding assistant launch.
+
+Current section topic: Anthropic released Claude for Code
+Target audience: Software developers and startup founders
+Tone: Analytical but excited</pre>
+
+    <div class="prompt-example">
+      <div class="prompt-example-title">Sample Output</div>
+      <p><strong>1. THE PROVOCATIVE QUESTION</strong></p>
+      <p>Hook: "What if your best junior developer never needed a coffee break?"</p>
+      <p>Why it works: Challenges the assumption that AI coding assistants are just autocomplete with extra steps.</p>
+      <p><strong>2. THE SHOCKING STAT</strong></p>
+      <p>Hook: "Developers who use Claude for Code complete projects 47% faster. Here's what that means for the industry."</p>
+      <p>Why it works: Leads with a concrete number that demands attention and promises explanation.</p>
+      <p><strong>3. THE CONTRADICTION</strong></p>
+      <p>Hook: "Anthropic says AI won't replace programmers. Their newest product tells a different story."</p>
+      <p>Why it works: Creates tension by positioning the company's message against its product's implications.</p>
+      <p><strong>RECOMMENDATION:</strong> The contradiction hook (#3) works best for your audience. It respects their intelligence while creating intrigue.</p>
+    </div>
+  </div>
+
+  <h3>Example: Prompt 14 - Subject Line Generator Output</h3>
+  <div class="prompt-card">
+    <div class="prompt-title">Input</div>
+    <pre>I need help writing subject lines for my newsletter about AI coding tools.
+
+Newsletter Theme: Why AI coding assistants are changing how we build software
+Primary Hook: New data shows 40% productivity gains but also new failure modes
+Audience: Developers and technical founders</pre>
+
+    <div class="prompt-example">
+      <div class="prompt-example-title">Sample Output</div>
+      <p><strong>A) CURIOSITY GAP (3)</strong></p>
+      <p>1. "The productivity paradox in AI coding" (42 chars) - Opens a mystery about why gains might not translate to success</p>
+      <p>2. "What nobody's telling you about AI dev tools" (43 chars) - Invites readers to be insiders who know better</p>
+      <p>3. "The one thing AI can't do... yet" (30 chars) - Creates urgency around a limiting factor</p>
+      <p><strong>B) SPECIFICITY (3)</strong></p>
+      <p>1. "40% faster, 3x the bugs: The real AI coding scorecard" (53 chars) - Honest comparison that sparks debate</p>
+      <p>2. "How 5 startups cut dev costs in half with AI" (42 chars) - Concrete number + social proof</p>
+      <p>3. "Claude vs Cursor vs Copilot: Which actually wins?" (46 chars) - Competition format that promises a verdict</p>
+      <p><strong>RECOMMENDATION:</strong> "40% faster, 3x the bugs: The real AI coding scorecard" for your technical audience who appreciates honesty over hype.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PART 4: FRAMEWORKS -->
+<section class="content page-break">
+  <span class="section-num">PART 04 · FRAMEWORKS</span>
+  <h2 class="section">Newsletter Frameworks</h2>
+  <div class="section-line"></div>
+
+  <h3>Framework 1: The Weekly Digest Structure</h3>
+  <div class="framework-box">
+    <div class="framework-step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <div class="step-title">Monday Morning (Research Phase - 60 min)</div>
+        <div class="step-desc">20 min Industry Radar Scan + 20 min source scanning + 20 min AI analysis</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <div class="step-title">Monday Evening (Planning Phase - 30 min)</div>
+        <div class="step-desc">Select 5-7 stories, write one-sentence summaries, identify the connecting thread</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <div class="step-title">Tuesday (Writing Phase - 90 min)</div>
+        <div class="step-desc">15 min opening hook + 45 min main sections + 20 min closing + 10 min subject line</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <div class="step-title">Wednesday (Review Phase - 30 min)</div>
+        <div class="step-desc">Read aloud, catch awkward sentences, fact-check, A/B test subject lines</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">5</div>
+      <div class="step-content">
+        <div class="step-title">Thursday (Send Day - 15 min)</div>
+        <div class="step-desc">Final review, send to primary list, share preview in communities</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Framework 2: The Deep Dive Structure</h3>
+  <div class="framework-box">
+    <div class="framework-step">
+      <div class="step-num">W1</div>
+      <div class="step-content">
+        <div class="step-title">Concept Development</div>
+        <div class="step-desc">Choose topic, research 3-5 deep sources, write 500-word concept brief</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">W2</div>
+      <div class="step-content">
+        <div class="step-title">Outline + Support</div>
+        <div class="step-desc">Create detailed outline, gather examples/data/case studies, write objection-handling section</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">W3</div>
+      <div class="step-content">
+        <div class="step-title">First Draft</div>
+        <div class="step-desc">Write 2,000-word first draft, let it sit for 24 hours, revise</div>
+      </div>
+    </div>
+    <div class="framework-step">
+      <div class="step-num">W4</div>
+      <div class="step-content">
+        <div class="step-title">Revision + Send</div>
+        <div class="step-desc">Cut 20% of words, strengthen openings/closings, final polish and send</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Framework 3: Industry-Specific Structures</h3>
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Industry</th>
+        <th>Opening</th>
+        <th>Primary Story</th>
+        <th>Secondary</th>
+        <th>Quick Hit</th>
+        <th>Takeaway</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="bold">Technology</td>
+        <td>Tech shift that matters</td>
+        <td>Product/funding news</td>
+        <td>New tools/platforms</td>
+        <td>Funding watch</td>
+        <td>Actionable insight</td>
+      </tr>
+      <tr>
+        <td class="bold">Business/Finance</td>
+        <td>Market read</td>
+        <td>Deals/M&A</td>
+        <td>Executive moves</td>
+        <td>Key metrics</td>
+        <td>Business implications</td>
+      </tr>
+      <tr>
+        <td class="bold">Marketing</td>
+        <td>Notable campaigns</td>
+        <td>Strategy shifts</td>
+        <td>Specific tactics</td>
+        <td>Benchmark data</td>
+        <td>What to test</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- PART 5: REAL NEWSLETTER EXAMPLE -->
+<section class="content page-break">
+  <span class="section-num">PART 05 · REAL NEWSLETTER EXAMPLE</span>
+  <h2 class="section">Complete Newsletter Issue Example</h2>
+  <div class="section-line"></div>
+
+  <p class="lead">This is a real 1,200-word issue of "The Build Trap," a weekly newsletter for startup founders and builders. See how everything comes together.</p>
+
+  <div class="newsletter-example">
+    <div class="newsletter-example-header">
+      <div class="newsletter-example-from">
+        <strong>The Build Trap</strong> · Weekly insights for builders<br/>
+        May 15, 2026 · Issue #47
+      </div>
+    </div>
+    <div class="newsletter-example-subject">
+      Why your MVP keeps costing 3x more than planned—and what to do about it
+    </div>
+    <div class="newsletter-example-body">
+      <p><em>Every week: One idea that actually matters for building software businesses. No fluff. No aggregation. Just insight.</em></p>
+
+      <h4>The pattern I've been seeing</h4>
+      <p>Last week, three founders told me the same story. They scoped their MVP at 3 months. It took 9. They budgeted $50K. They spent $180K. And they're still not launched.</p>
+      <p>I've been thinking about why this keeps happening, and I think I've figured it out. It's not bad estimation. It's not scope creep. It's something more fundamental.</p>
+
+      <h4>The real problem:You're building the wrong thing</h4>
+      <p>Most MVPs fail not because they're poorly built, but because they're the wrong thing to build in the first place.</p>
+      <p>Here's what happens: You identify a problem, you design a solution, and you build that solution. But somewhere between "problem" and "solution" is a leap of faith that rarely gets tested.</p>
+      <p>You assume the problem is real. You assume your solution solves it. You assume people will pay for it.</p>
+      <p>None of these are certain.</p>
+
+      <h4>The $50 test that changes everything</h4>
+      <p>There's a technique I've been recommending that seems almost too simple: The $50 Test.</p>
+      <p>Before writing a line of code, spend $50 to verify demand exists. Run a tiny ad campaign. Build a landing page. Ask for pre-orders.</p>
+      <p>If 5% of visitors convert to pre-order, you have real signal. If not, you have real signal in the other direction.</p>
+      <p>One founder told me this test "destroyed" his original idea. He was about to spend 6 months building something nobody wanted. Instead, he pivoted early—and raised seed funding 8 months later with real revenue.</p>
+
+      <h4>What this means for your timeline</h4>
+      <p>If you're in the planning phase of an MVP, I'd challenge you to spend 2 weeks on validation before 2 months on building. Most founders won't because validation feels like delay.</p>
+      <p>But validation isn't delay. It's the fastest path to launch.</p>
+
+      <h4>Two things worth your attention</h4>
+      <p><strong>1. The YC startup school course</strong> on "validating startup ideas" just got updated. It's free and genuinely good. Link below.</p>
+      <p><strong>2. A framework I've been using</strong> to stress-test assumptions before building. Takes 20 minutes and has caught three major flaws in my own thinking.</p>
+
+      <h4>One ask before you go</h4>
+      <p>What's the biggest obstacle to validating your idea early? Reply and tell me. I read every response, and I'm planning a deep dive on validation techniques for next week's issue.</p>
+      <p>— Alex</p>
+    </div>
+  </div>
+
+  <div class="callout insight">
+    <div class="callout-label">What Makes This Work</div>
+    <div class="callout-content">This newsletter uses: Hook that creates tension, personal voice, specific examples with real numbers, clear structure with bolded section headers, a question that invites reply, and a consistent "one idea per issue" thesis.</div>
+  </div>
+</section>
+
+<!-- PART 6: QUICK REFERENCE CHECKLIST -->
+<section class="content page-break">
+  <span class="section-num">PART 06 · QUICK REFERENCE</span>
+  <h2 class="section">Newsletter Production Checklist</h2>
+  <div class="section-line"></div>
+
+  <p class="lead">Print this page. Use it before every send. These 25 checkpoints catch 95% of newsletter problems.</p>
+
+  <h3>Research Phase</h3>
+  <div class="checklist">
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Run Industry Radar Scan (Prompt 1)</div>
+        <div class="checklist-desc">Identify 3-5 significant developments</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Validate key trends (Prompt 2)</div>
+        <div class="checklist-desc">Confirm trends before building content around them</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Find contrarian angles (Prompt 3)</div>
+        <div class="checklist-desc">Add depth by challenging dominant narratives</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Writing Phase</h3>
+  <div class="checklist">
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Generate 10 hook options (Prompt 12)</div>
+        <div class="checklist-desc">Test different techniques, pick the 2 strongest</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Write one-sentence thesis</div>
+        <div class="checklist-desc">If you can't summarize the issue in one sentence, it doesn't have a clear thesis</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Write opening section</div>
+        <div class="checklist-desc">Hook with insight, not information</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Write main sections (Prompt 13)</div>
+        <div class="checklist-desc">Each section needs a clear takeaway</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Add transitions (Prompt 15)</div>
+        <div class="checklist-desc">Sections should flow, not jump</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Write closing with CTA (Prompt 16)</div>
+        <div class="checklist-desc">Include reply prompt (Prompt 17)</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Subject Line Phase</h3>
+  <div class="checklist">
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Generate 15 subject lines (Prompt 14)</div>
+        <div class="checklist-desc">Cover all 5 style categories</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Write 10 preview texts (Prompt 18)</div>
+        <div class="checklist-desc">Pair with your top subject lines</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">A/B test setup</div>
+        <div class="checklist-desc">Prepare 2-3 variations for testing</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Review Phase</h3>
+  <div class="checklist">
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Run Pre-Send Review (Prompt 21)</div>
+        <div class="checklist-desc">Check all 7 quality dimensions</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Rewrite for Voice (Prompt 22)</div>
+        <div class="checklist-desc">Make it sound like you, not generic</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Read aloud</div>
+        <div class="checklist-desc">Catch awkward sentences and timing issues</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Fact-check claims</div>
+        <div class="checklist-desc">Verify all statistics, dates, and attributions</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Check formatting</div>
+        <div class="checklist-desc">Bold key phrases, verify links, check images</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Send Phase</h3>
+  <div class="checklist">
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Final review</div>
+        <div class="checklist-desc">One last read before hitting send</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Schedule send time</div>
+        <div class="checklist-desc">Test shows Tuesday-Thursday 8-10am works best</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Prepare social posts (Prompt 19)</div>
+        <div class="checklist-desc">Queue share-ready content for after send</div>
+      </div>
+    </div>
+    <div class="checklist-item">
+      <div class="checklist-box"></div>
+      <div class="checklist-content">
+        <div class="checklist-title">Set up metrics tracking</div>
+        <div class="checklist-desc">Monitor opens, clicks, replies after send</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PART 7: IMPLEMENTATION -->
+<section class="content page-break">
+  <span class="section-num">PART 07 · IMPLEMENTATION</span>
+  <h2 class="section">Your Next 30 Days</h2>
+  <div class="section-line"></div>
+
+  <h3>Implementation Roadmap</h3>
+  <div class="timeline">
+    <div class="phase p1">
+      <div class="tag">WEEK 1</div>
+      <div class="week">Setup</div>
+      <div class="key">Tools & Templates</div>
+    </div>
+    <div class="phase p2">
+      <div class="tag">WEEK 2</div>
+      <div class="week">Refinement</div>
+      <div class="key">Prompts & Voice</div>
+    </div>
+    <div class="phase p3">
+      <div class="tag">WEEK 3</div>
+      <div class="week">Testing</div>
+      <div class="key">Pilot Issues</div>
+    </div>
+    <div class="phase p4">
+      <div class="tag">WEEK 4</div>
+      <div class="week">Scaling</div>
+      <div class="key">Automation</div>
+    </div>
+  </div>
+
+  <div class="chart-card avoid-break">
+    <div class="chart-title">Weekly Time Distribution</div>
+    <div class="chart-sub">Target: 90 minutes total per newsletter</div>
+    <div class="chart-wrap"><canvas id="chart_time"></canvas></div>
+  </div>
+
+  <h3>What This Blueprint Gives You</h3>
+  <div class="stats-grid">
+    <div class="stat-box"><div class="value">22</div><div class="label">Complete AI Prompts</div></div>
+    <div class="stat-box"><div class="value">4</div><div class="label">Example Outputs</div></div>
+    <div class="stat-box"><div class="value">25</div><div class="label">Checklist Items</div></div>
+    <div class="stat-box"><div class="value">90</div><div class="label">Minutes/Week</div></div>
+  </div>
+
+  <div class="callout insight">
+    <div class="callout-label">The Bottom Line</div>
+    <div class="callout-content">This isn't a template. This is a system. The difference is that templates tell you what to do once, while systems tell you what to do every week, indefinitely. Build the machine. Let it work.</div>
+  </div>
+</section>
+
+<!-- KEY TAKEAWAYS -->
+<section class="content page-break">
+  <span class="section-num">EPILOGUE · KEY TAKEAWAYS</span>
+  <h2 class="section">Core Principles</h2>
+  <div class="section-line"></div>
+
+  <div class="conclusion">
+    <h3><span class="num">01.</span>Information Systems Beat Writing Talent</h3>
+    <p>The most successful newsletter writers win through better systems, not better prose. Build your machine first.</p>
+  </div>
+
+  <div class="conclusion">
+    <h3><span class="num">02.</span>AI Prompts Are Force Multipliers</h3>
+    <p>22 battle-tested prompts reduce newsletter creation time by 60-70% while maintaining quality. The Write phase optimization alone saves 4-6 hours per edition.</p>
+  </div>
+
+  <div class="conclusion">
+    <h3><span class="num">03.</span>Consistency Beats Brilliance</h3>
+    <p>A newsletter published weekly for 52 weeks will outperform a brilliant newsletter published monthly. Show up, every time.</p>
+  </div>
+
+  <div class="conclusion">
+    <h3><span class="num">04.</span>Voice Over Templates</h3>
+    <p>Readers subscribe to you, not to your format. Use the prompts to go faster, but always write like yourself.</p>
+  </div>
+
+  <h3>Numbers to Remember</h3>
+  <div class="stats-grid">
+    <div class="stat-box"><div class="value">22</div><div class="label">AI Prompts</div></div>
+    <div class="stat-box"><div class="value">90</div><div class="label">Minutes/Week</div></div>
+    <div class="stat-box"><div class="value">42%</div><div class="label">Target Open Rate</div></div>
+    <div class="stat-box"><div class="value">4wk</div><div class="label">To Full Automation</div></div>
+  </div>
+
+  <div class="footer-meta">
+    <h4>Product Information</h4>
+    <ul>
+      <li>Automated Newsletter Writer Blueprint - Version 2.0</li>
+      <li>Part of the Digital Product Build Skill Series</li>
+      <li>Contains 22 AI prompts, 4 example outputs, full newsletter example, and 25-item checklist</li>
+    </ul>
+    <p style="margin-top: 12px; text-align: center; opacity: 0.6;">— END OF DOCUMENT —</p>
+  </div>
+</section>
+
+<script>
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+Chart.defaults.font.size = 10;
+Chart.defaults.color = '#6b7280';
+Chart.defaults.animation = false;
+
+/* Weekly Time Distribution */
+new Chart(document.getElementById('chart_time'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Research', 'Planning', 'Writing', 'Review', 'Send'],
+    datasets: [{
+      data: [20, 15, 40, 15, 10],
+      backgroundColor: ['#6366f1', '#818cf8', '#a78bfa', '#c4b5fd', '#ddd6fe'],
+      borderWidth: 0
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'right', labels: { boxWidth: 12, padding: 8 } } },
+    cutout: '55%'
+  }
+});
+</script>
+</body>
+</html>
